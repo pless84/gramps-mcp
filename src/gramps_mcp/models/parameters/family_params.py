@@ -28,7 +28,7 @@ API calls supported in this category:
 
 from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class FamilySaveParams(BaseModel):
@@ -42,6 +42,9 @@ class FamilySaveParams(BaseModel):
     child_handles: Optional[List[str]] = Field(
         None, description="List of child handles"
     )
+    child_ref_list: Optional[List[dict]] = Field(
+        None, description="List of child references (built from child_handles)"
+    )
     event_ref_list: Optional[List[dict]] = Field(
         None, description="List of event references"
     )
@@ -52,6 +55,21 @@ class FamilySaveParams(BaseModel):
     media_list: Optional[List[dict]] = Field(
         None, description="List of media references"
     )
+
+    @model_validator(mode="after")
+    def _child_handles_to_refs(self) -> "FamilySaveParams":
+        """Gramps Web stores children as child_ref_list; it rejects child_handles."""
+        if self.child_handles:
+            refs = list(self.child_ref_list or [])
+            known = {ref.get("ref") for ref in refs}
+            refs.extend(
+                {"ref": handle, "frel": "Birth", "mrel": "Birth"}
+                for handle in self.child_handles
+                if handle not in known
+            )
+            self.child_ref_list = refs
+        self.child_handles = None
+        return self
 
 
 class FamilyTimelineParams(BaseModel):
