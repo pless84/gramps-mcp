@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 from mcp.types import TextContent
 
 from src.gramps_mcp.tools.search_basic import find_type_tool
-from tests.live_ids import require_gramps_id
+from tests.live_ids import COMPLETE_FAMILY_RULES, require_gramps_id
 from src.gramps_mcp.tools.search_details import get_type_tool
 
 # Load environment variables
@@ -85,7 +85,8 @@ async def test_get_person_tool():
                 # Timeline events should include participant information in new format
                 timeline_section = text.split("TIMELINE:")[1]
                 # Should have events in format: date (place) - eventID : eventType, participantName participantID, role
-                assert ":" in timeline_section and " I" in timeline_section, "Timeline events should include participant info in new format"
+                # Reason: match the shape, not an "I" prefix; trees use other ID prefixes.
+                assert re.search(r" - [A-Z]+\d+ : [^,\n]+, .+ [A-Z]+\d+, \w+", timeline_section), "Timeline events should include participant info in new format"
                 
                 # Should have attached media or notes properly formatted
                 assert "Attached media:" in text, "Should have attached media"
@@ -123,8 +124,8 @@ async def test_get_person_by_gramps_id():
 async def test_get_family_tool():
     """Test get_type_tool provides comprehensive family data with timeline."""
     
-    # Use a family that exists in this tree - first find the handle
-    gramps_id = await require_gramps_id("family")
+    # Use a family with parents, children and a marriage - first find the handle
+    gramps_id = await require_gramps_id("family", COMPLETE_FAMILY_RULES)
     search_result = await find_type_tool({
         "type": "family",
         "gramps_id": gramps_id,
@@ -192,7 +193,8 @@ async def test_get_family_tool():
                 # Timeline events should include participant information in new format
                 timeline_section = text.split("TIMELINE:")[1]
                 # Should have events in format: date (place) - eventID : eventType, participantName participantID, role
-                assert ":" in timeline_section and " I" in timeline_section, "Timeline events should include participant info in new format"
+                # Reason: match the shape, not an "I" prefix; trees use other ID prefixes.
+                assert re.search(r" - [A-Z]+\d+ : [^,\n]+, .+ [A-Z]+\d+, \w+", timeline_section), "Timeline events should include participant info in new format"
                 
                 # Should have attached media or notes properly formatted
                 assert "Attached media:" in text, "Should have attached media"

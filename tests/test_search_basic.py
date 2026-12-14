@@ -315,8 +315,11 @@ class TestFindAnythingTool:
     @pytest.mark.asyncio
     async def test_find_anything(self):
         """Test search across all object types with query."""
+        # Reason: search for a person's ID, which every tree has, rather than
+        # a name that only exists in the Gramps example tree.
+        gramps_id = await require_gramps_id("person")
         result = await find_anything_tool({
-            "query": "pietrala",
+            "query": gramps_id,
             "max_results": 3
         })
         
@@ -328,6 +331,7 @@ class TestFindAnythingTool:
         assert isinstance(result[0], TextContent)
         assert "error" not in result[0].text.lower(), f"Error found in response: {result[0].text}"
         assert "Found" in result[0].text and "records matching" in result[0].text
+        assert gramps_id in result[0].text
         
         # Assert max_results is respected - count actual result entries
         if "Found" in result[0].text and "No records found" not in result[0].text:
