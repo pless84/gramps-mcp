@@ -66,6 +66,7 @@ No more manual data entry, no context switching between apps, no generic genealo
 - **get_descendants** - Find all descendants of a person
 - **get_ancestors** - Find all ancestors of a person
 - **recent_changes** - Track recent modifications to your data
+- **export_gedcom** - Export the whole tree as a GEDCOM file into `GRAMPS_EXPORT_DIR` (the file goes to disk, not into the reply)
 
 ## Installation
 
@@ -131,6 +132,7 @@ GRAMPS_API_URL=https://your-gramps-web-domain.com  # Without /api suffix - will 
 GRAMPS_USERNAME=your-gramps-web-username
 GRAMPS_PASSWORD=your-gramps-web-password
 GRAMPS_TREE_ID=your-tree-id  # Find this under System Information in Gramps Web
+GRAMPS_EXPORT_DIR=/exports  # Optional: folder export_gedcom writes to (mount it as a volume in Docker)
 ```
 
 ## MCP Client Configuration
