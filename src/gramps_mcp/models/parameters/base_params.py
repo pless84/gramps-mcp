@@ -67,6 +67,13 @@ class BaseGetMultipleParams(BaseModel):
     gql: Optional[str] = Field(
         None, description="A Gramps QL query string that is used to filter the objects"
     )
+    rules: Optional[str] = Field(
+        None,
+        description=(
+            "JSON filter rules, e.g. "
+            '{"rules": [{"name": "HasIdOf", "values": ["I0001"]}]}'
+        ),
+    )
     backlinks: Optional[bool] = Field(
         None, description="Include handles to objects referring to the object"
     )

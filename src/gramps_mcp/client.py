@@ -37,6 +37,39 @@ from .models.api_mapping import validate_api_call_params
 logger = logging.getLogger(__name__)
 
 
+def format_http_error(error: httpx.HTTPStatusError) -> str:
+    """
+    Convert an HTTP error to a user-friendly message.
+
+    Args:
+        error (httpx.HTTPStatusError): The failed response's error.
+
+    Returns:
+        str: Message for the tool's reply.
+    """
+    status_code = error.response.status_code
+
+    if status_code == 401:
+        return "Authentication failed. Please check your credentials."
+    elif status_code == 403:
+        return "Permission denied for this operation."
+    elif status_code == 404:
+        return "Record not found."
+    elif status_code == 422:
+        # Reason: the server says which field it rejected; keep that.
+        try:
+            detail = error.response.json()["error"]["message"]
+        except (ValueError, KeyError, TypeError):
+            detail = None
+        return (
+            f"Invalid data provided: {detail}" if detail else "Invalid data provided."
+        )
+    elif status_code >= 500:
+        return "Server error. Please try again later."
+    else:
+        return f"Request failed with status {status_code}"
+
+
 class GrampsAPIError(Exception):
     """Custom exception for Gramps Web API errors."""
 
@@ -139,20 +172,7 @@ class GrampsWebAPIClient:
 
     def _format_http_error(self, error: httpx.HTTPStatusError) -> str:
         """Convert HTTP error to user-friendly message."""
-        status_code = error.response.status_code
-
-        if status_code == 401:
-            return "Authentication failed. Please check your credentials."
-        elif status_code == 403:
-            return "Permission denied for this operation."
-        elif status_code == 404:
-            return "Record not found."
-        elif status_code == 422:
-            return "Invalid data provided."
-        elif status_code >= 500:
-            return "Server error. Please try again later."
-        else:
-            return f"Request failed with status {status_code}"
+        return format_http_error(error)
 
     def _build_url_with_substitution(
         self, tree_id: str, endpoint: str, url_params: Dict

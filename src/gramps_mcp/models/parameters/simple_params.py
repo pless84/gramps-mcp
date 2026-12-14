@@ -18,10 +18,11 @@
 Simplified parameter models for reduced token usage.
 """
 
+import json
 from enum import Enum
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class EntityType(str, Enum):
@@ -49,8 +50,43 @@ class SimpleFindParams(BaseModel):
     """Simplified parameters for type-based search."""
 
     type: EntityType = Field(description="Entity type to search")
-    gql: str = Field(description="Gramps Query Language filter")
+    gramps_id: Optional[str] = Field(
+        None, description="Exact Gramps ID, e.g. I0001 or F0001"
+    )
+    rules: Optional[str] = Field(
+        None,
+        description=(
+            "Gramps filter rules as JSON, e.g. "
+            '{"rules": [{"name": "HasIdOf", "values": ["I0001"]}]}; '
+            "optional keys: function (and/or/one), invert, regex"
+        ),
+    )
+    gql: Optional[str] = Field(
+        None,
+        description=(
+            "Gramps Query Language filter (older Gramps Web servers only; "
+            "newer ones reject it, use gramps_id or rules)"
+        ),
+    )
     max_results: int = Field(default=20, description="Maximum results to return")
+
+    @field_validator("rules")
+    @classmethod
+    def _rules_are_json(cls, v: Optional[str]) -> Optional[str]:
+        """Catch malformed rules here rather than as a vague server error."""
+        if v is not None:
+            try:
+                json.loads(v)
+            except ValueError as e:
+                raise ValueError(f"rules must be JSON: {e}") from e
+        return v
+
+    @model_validator(mode="after")
+    def _needs_a_filter(self) -> "SimpleFindParams":
+        """Require at least one filter."""
+        if not (self.gramps_id or self.rules or self.gql):
+            raise ValueError("Give gramps_id, rules or gql")
+        return self
 
 
 class SimpleSearchParams(BaseModel):

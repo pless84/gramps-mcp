@@ -1,5 +1,7 @@
 # GQL - the Gramps Query Language
 
+> **Note:** Gramps Web API 3.x no longer accepts `gql` and answers "gql: Unknown field". On those servers, use `find_type` with `gramps_id` for an exact ID, or with `rules`: Gramps filter rules as JSON, for example `{"rules": [{"name": "HasIdOf", "values": ["I0001"]}]}`. Optional keys are `function` (`and`, `or`, `one`), `invert` and, per rule, `regex`. The server's `/api/filters/<namespace>` endpoint lists the rule names.
+
 GQL is a query language for Gramps genealogy databases. Use it to construct search queries for finding specific records.
 
 ## Syntax
