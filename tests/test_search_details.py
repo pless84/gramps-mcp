@@ -11,6 +11,7 @@ from dotenv import load_dotenv
 from mcp.types import TextContent
 
 from src.gramps_mcp.tools.search_basic import find_type_tool
+from tests.live_ids import require_gramps_id
 from src.gramps_mcp.tools.search_details import get_type_tool
 
 # Load environment variables
@@ -30,10 +31,11 @@ def extract_gramps_id_from_search(search_text: str):
 async def test_get_person_tool():
     """Test get_type_tool provides comprehensive person data with timeline."""
     
-    # Use specific person I0001 - first find the handle
+    # Use a person that exists in this tree - first find the handle
+    gramps_id = await require_gramps_id("person")
     search_result = await find_type_tool({
         "type": "person",
-        "gql": "gramps_id=\"I0001\""
+        "gramps_id": gramps_id,
     })
     
     # Extract handle from search results
@@ -41,13 +43,13 @@ async def test_get_person_tool():
     if "Found" in search_text and "Found 0" not in search_text:
         lines = search_text.split('\n')
         for line in lines:
-            if "[" in line and "]" in line and "I0001" in line:
+            if "[" in line and "]" in line and gramps_id in line:
                 # Extract handle from brackets
                 start = line.rfind("[")
                 end = line.rfind("]")
                 handle = line[start+1:end]
                 
-                # Get comprehensive details report for person I0001
+                # Get comprehensive details report for that person
                 result = await get_type_tool({
                     "type": "person",
                     "handle": handle,
@@ -66,7 +68,7 @@ async def test_get_person_tool():
                 assert len(text.strip()) > 50  # Should have basic content
                 
                 # Should contain structured person header: Name (Gender) - ID - [handle]
-                assert f" - I0001 - [{handle}]" in text
+                assert f" - {gramps_id} - [{handle}]" in text
                 assert "(" in text and ")" in text  # Should have gender in parentheses
                 
                 # Should contain at least one of these life events
@@ -90,9 +92,9 @@ async def test_get_person_tool():
                 assert "Attached notes:" in text, "Should have attached notes"
                 break
         else:
-            pytest.skip("Person I0001 not found in search results")
+            pytest.skip(f"Person {gramps_id} not found in search results")
     else:
-        pytest.skip("Person I0001 not found in tree")
+        pytest.skip(f"Person {gramps_id} not found in tree")
 
 
 @pytest.mark.asyncio
@@ -100,9 +102,10 @@ async def test_get_person_by_gramps_id():
     """Test get_type_tool with gramps_id parameter (no handle)."""
     
     # Test getting person details using gramps_id directly
+    gramps_id = await require_gramps_id("person")
     result = await get_type_tool({
-        "type": "person", 
-        "gramps_id": "I0001"
+        "type": "person",
+        "gramps_id": gramps_id,
     })
     
     assert len(result) == 1
@@ -111,8 +114,8 @@ async def test_get_person_by_gramps_id():
     text = result[0].text
     print(f"Result: {text}")
     
-    # Should contain person details with I0001 in it
-    assert "I0001" in text
+    # Should contain the person's details, not a lookup error
+    assert f" - {gramps_id} - [" in text
     assert len(text.strip()) > 50  # Should have substantial content
     
 
@@ -120,10 +123,11 @@ async def test_get_person_by_gramps_id():
 async def test_get_family_tool():
     """Test get_type_tool provides comprehensive family data with timeline."""
     
-    # Use specific family F0001 - first find the handle
+    # Use a family that exists in this tree - first find the handle
+    gramps_id = await require_gramps_id("family")
     search_result = await find_type_tool({
         "type": "family",
-        "gql": "gramps_id=\"F0001\""
+        "gramps_id": gramps_id,
     })
     
     # Extract handle from search results
@@ -131,13 +135,13 @@ async def test_get_family_tool():
     if "Found" in search_text and "Found 0" not in search_text:
         lines = search_text.split('\n')
         for line in lines:
-            if "[" in line and "]" in line and "F0001" in line:
+            if "[" in line and "]" in line and gramps_id in line:
                 # Extract handle from brackets
                 start = line.rfind("[")
                 end = line.rfind("]")
                 handle = line[start+1:end]
                 
-                # Get comprehensive family group report for F0001
+                # Get comprehensive family group report for that family
                 result = await get_type_tool({
                     "type": "family",
                     "handle": handle,
@@ -156,7 +160,7 @@ async def test_get_family_tool():
                 assert len(text.strip()) > 50  # Should have basic content
                 
                 # Should contain structured family header with ID and handle
-                assert f"F0001 - [{handle}]" in text
+                assert f"{gramps_id} - [{handle}]" in text
                 
                 # Should contain parent information or children
                 has_family_members = "Father:" in text or "Mother:" in text or "CHILDREN:" in text
@@ -195,9 +199,9 @@ async def test_get_family_tool():
                 assert "Attached notes:" in text, "Should have attached notes"
                 break
         else:
-            pytest.skip("Family F0001 not found in search results")
+            pytest.skip(f"Family {gramps_id} not found in search results")
     else:
-        pytest.skip("Family F0001 not found in tree")
+        pytest.skip(f"Family {gramps_id} not found in tree")
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("obj_type", ["person", "family"])
@@ -205,7 +209,8 @@ async def test_get_type_with_attached_note(obj_type):
     """get_type shows the note text for records that have notes (read-only)."""
     search_result = await find_type_tool({
         "type": obj_type,
-        "gql": "note_list.length>0",
+        # Reason: not an ID lookup, so use a rule: records with more than 0 notes.
+        "rules": '{"rules": [{"name": "HasNote", "values": ["0", "greater than"]}]}',
         "max_results": 1,
     })
     search_text = search_result[0].text

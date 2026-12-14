@@ -10,6 +10,7 @@ import pytest
 from dotenv import load_dotenv
 from mcp.types import TextContent
 
+from tests.live_ids import require_gramps_id
 from src.gramps_mcp.tools.search_basic import (
     find_anything_tool,
     find_type_tool,
@@ -24,10 +25,11 @@ class TestFindPersonTool:
     
     @pytest.mark.asyncio
     async def test_find_person(self):
-        """Test people search with GQL."""
+        """Test people search by gramps_id."""
+        gramps_id = await require_gramps_id("person")
         result = await find_type_tool({
             "type": "person",
-            "gql": "primary_name.first_name ~ \"John\"",
+            "gramps_id": gramps_id,
             "max_results": 3,
         })
         
@@ -39,6 +41,7 @@ class TestFindPersonTool:
         assert isinstance(result[0], TextContent)
         assert "error" not in result[0].text.lower(), f"Error found in response: {result[0].text}"
         assert "Found" in result[0].text or "No people found" in result[0].text
+        assert gramps_id in result[0].text
         
         # Assert max_results is respected - count actual result entries
         if "Found" in result[0].text and "No people found" not in result[0].text:
@@ -52,10 +55,11 @@ class TestFindFamilyTool:
     
     @pytest.mark.asyncio
     async def test_find_family(self):
-        """Test families search with GQL."""
+        """Test families search by gramps_id."""
+        gramps_id = await require_gramps_id("family")
         result = await find_type_tool({
             "type": "family",
-            "gql": "father_handle.get_person.primary_name.surname_list.any.surname ~ \"Smith\"",
+            "gramps_id": gramps_id,
             "max_results": 3
         })
         
@@ -67,6 +71,7 @@ class TestFindFamilyTool:
         assert isinstance(result[0], TextContent)
         assert "error" not in result[0].text.lower(), f"Error found in response: {result[0].text}"
         assert "Found" in result[0].text or "No families found" in result[0].text
+        assert gramps_id in result[0].text
         
         # Assert max_results is respected - count actual result entries
         if "Found" in result[0].text and "No families found" not in result[0].text:
@@ -80,10 +85,11 @@ class TestFindEventTool:
     
     @pytest.mark.asyncio
     async def test_find_event(self):
-        """Test events search with GQL."""
+        """Test events search by gramps_id."""
+        gramps_id = await require_gramps_id("event")
         result = await find_type_tool({
             "type": "event",
-            "gql": "date.dateval[2] > 1800",
+            "gramps_id": gramps_id,
             "max_results": 3
         })
         
@@ -95,6 +101,7 @@ class TestFindEventTool:
         assert isinstance(result[0], TextContent)
         assert "error" not in result[0].text.lower(), f"Error found in response: {result[0].text}"
         assert "Found" in result[0].text or "No events found" in result[0].text
+        assert gramps_id in result[0].text
         
         # Assert max_results is respected - count actual result entries
         if "Found" in result[0].text and "No events found" not in result[0].text:
@@ -103,15 +110,34 @@ class TestFindEventTool:
             assert result_count <= 3, f"Expected max 3 results, got {result_count}"
 
 
+class TestFindByRules:
+    """Test find_type_tool with JSON filter rules against the real API."""
+
+    @pytest.mark.asyncio
+    async def test_find_events_by_type_rule(self):
+        """A HasType rule returns only events of that type."""
+        result = await find_type_tool({
+            "type": "event",
+            "rules": '{"rules": [{"name": "HasType", "values": ["Birth"]}]}',
+            "max_results": 3,
+        })
+        text = result[0].text
+        assert "error" not in text.lower(), text
+        if "Found" in text:
+            assert "Birth" in text
+            assert "Death:" not in text
+
+
 class TestFindPlaceTool:
     """Test find_type_tool functionality for place with real API."""
     
     @pytest.mark.asyncio
     async def test_find_place(self):
-        """Test places search with GQL."""
+        """Test places search by gramps_id."""
+        gramps_id = await require_gramps_id("place")
         result = await find_type_tool({
             "type": "place",
-            "gql": "name.value ~ \"Boston\"",
+            "gramps_id": gramps_id,
             "max_results": 3
         })
         
@@ -123,6 +149,7 @@ class TestFindPlaceTool:
         assert isinstance(result[0], TextContent)
         assert "error" not in result[0].text.lower(), f"Error found in response: {result[0].text}"
         assert "Found" in result[0].text or "No places found" in result[0].text
+        assert gramps_id in result[0].text
         
         # Assert max_results is respected - count actual result entries
         if "Found" in result[0].text and "No places found" not in result[0].text:
@@ -136,10 +163,11 @@ class TestFindSourceTool:
     
     @pytest.mark.asyncio
     async def test_find_source(self):
-        """Test sources search with GQL."""
+        """Test sources search by gramps_id."""
+        gramps_id = await require_gramps_id("source")
         result = await find_type_tool({
             "type": "source",
-            "gql": "title ~ \"census\"",
+            "gramps_id": gramps_id,
             "max_results": 3
         })
         
@@ -151,6 +179,7 @@ class TestFindSourceTool:
         assert isinstance(result[0], TextContent)
         assert "error" not in result[0].text.lower(), f"Error found in response: {result[0].text}"
         assert "Found" in result[0].text or "No sources found" in result[0].text
+        assert gramps_id in result[0].text
         
         # Assert max_results is respected - count actual result entries
         if "Found" in result[0].text and "No sources found" not in result[0].text:
@@ -164,10 +193,11 @@ class TestFindRepositoryTool:
     
     @pytest.mark.asyncio
     async def test_find_repository(self):
-        """Test repositories search with GQL."""
+        """Test repositories search by gramps_id."""
+        gramps_id = await require_gramps_id("repository")
         result = await find_type_tool({
             "type": "repository",
-            "gql": "name ~ \"archive\"",
+            "gramps_id": gramps_id,
             "max_results": 3
         })
         
@@ -179,6 +209,7 @@ class TestFindRepositoryTool:
         assert isinstance(result[0], TextContent)
         assert "error" not in result[0].text.lower(), f"Error found in response: {result[0].text}"
         assert "Found" in result[0].text or "No repositories found" in result[0].text
+        assert gramps_id in result[0].text
         
         # Assert max_results is respected - count actual result entries
         if "Found" in result[0].text and "No repositories found" not in result[0].text:
@@ -192,10 +223,11 @@ class TestFindCitationTool:
     
     @pytest.mark.asyncio
     async def test_find_citation(self):
-        """Test citations search with GQL."""
+        """Test citations search by gramps_id."""
+        gramps_id = await require_gramps_id("citation")
         result = await find_type_tool({
             "type": "citation",
-            "gql": "page ~ \"1624\"",
+            "gramps_id": gramps_id,
             "max_results": 3
         })
         
@@ -207,6 +239,7 @@ class TestFindCitationTool:
         assert isinstance(result[0], TextContent)
         assert "error" not in result[0].text.lower(), f"Error found in response: {result[0].text}"
         assert "Found" in result[0].text or "No citations found" in result[0].text
+        assert gramps_id in result[0].text
         
         # Assert max_results is respected - count actual result entries
         if "Found" in result[0].text and "No citations found" not in result[0].text:
@@ -220,10 +253,11 @@ class TestFindMediaTool:
     
     @pytest.mark.asyncio
     async def test_find_media(self):
-        """Test media search with GQL."""
+        """Test media search by gramps_id."""
+        gramps_id = await require_gramps_id("media")
         result = await find_type_tool({
             "type": "media",
-            "gql": "desc ~ \"pietrala\"",
+            "gramps_id": gramps_id,
             "max_results": 3
         })
         
@@ -235,6 +269,7 @@ class TestFindMediaTool:
         assert isinstance(result[0], TextContent)
         assert "error" not in result[0].text.lower(), f"Error found in response: {result[0].text}"
         assert "Found" in result[0].text or "No media files found" in result[0].text
+        assert gramps_id in result[0].text
         
         # Assert max_results is respected - count actual result entries
         if "Found" in result[0].text and "No media files found" not in result[0].text:
@@ -247,17 +282,13 @@ class TestFindNoteTool:
     """Test find_type_tool functionality for note with real API."""
     
     @pytest.mark.asyncio
-    @pytest.mark.skip(reason="Note GQL search not supported by Gramps Web API despite documentation")
+    @pytest.mark.asyncio
     async def test_find_note(self):
-        """Test notes search with GQL.
-        
-        NOTE: Skipped because the Gramps Web API notes endpoint
-        does not properly support GQL queries, contrary to the documentation.
-        The API returns "Server error" when attempting note searches with GQL.
-        """
+        """Test notes search by gramps_id."""
+        gramps_id = await require_gramps_id("note")
         result = await find_type_tool({
             "type": "note",
-            "gql": "gramps_id ~ \"N0001\"",
+            "gramps_id": gramps_id,
             "max_results": 3
         })
         
@@ -269,6 +300,7 @@ class TestFindNoteTool:
         assert isinstance(result[0], TextContent)
         assert "error" not in result[0].text.lower(), f"Error found in response: {result[0].text}"
         assert "Found" in result[0].text or "No notes found" in result[0].text
+        assert gramps_id in result[0].text
         
         # Assert max_results is respected - count actual result entries
         if "Found" in result[0].text and "No notes found" not in result[0].text:

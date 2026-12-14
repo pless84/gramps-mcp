@@ -5,6 +5,7 @@ These tests verify that the MCP server correctly implements the protocol
 and can handle real API calls to Gramps Web API endpoints.
 """
 
+import os
 import subprocess
 import sys
 
@@ -15,6 +16,8 @@ from mcp.client.session import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 from mcp.types import InitializeResult, TextContent
 
+from tests.live_ids import require_gramps_id
+
 # Load environment variables
 load_dotenv()
 
@@ -22,7 +25,7 @@ load_dotenv()
 TIMEOUT = 5.0
 
 # Base URL for the live server
-BASE_URL = "http://localhost:8000"
+BASE_URL = os.getenv("MCP_BASE_URL", "http://localhost:8000")
 
 # Pytest timeout configuration
 pytestmark = pytest.mark.timeout(TIMEOUT)
@@ -76,7 +79,7 @@ class TestMCPServerSetup:
                 # List tools
                 tools_result = await session.list_tools()
                 tools = tools_result.tools
-                assert len(tools) == 16  # 3 simplified + 9 create + 4 analysis tools
+                assert len(tools) == 17  # 3 simplified + 9 create + 4 analysis + export_gedcom
                 
                 # Verify all expected tools are registered
                 expected_tools = {
@@ -92,7 +95,10 @@ class TestMCPServerSetup:
                     "tree_stats",
                     
                     # Analysis Tools (3)
-                    "get_descendants", "get_ancestors", "recent_changes"
+                    "get_descendants", "get_ancestors", "recent_changes",
+
+                    # Export Tools (1)
+                    "export_gedcom",
                 }
                 
                 registered_tool_names = {tool.name for tool in tools}
@@ -160,7 +166,7 @@ class TestMCPProtocolCompliance:
                 
                 # List tools
                 tools_result = await session.list_tools()
-                assert len(tools_result.tools) == 16  # 3 simplified + 9 create + 4 analysis
+                assert len(tools_result.tools) == 17  # 3 simplified + 9 create + 4 analysis + export_gedcom
     
     @pytest.mark.asyncio
     async def test_mcp_tool_call_find_type_real_api(self):
@@ -174,10 +180,11 @@ class TestMCPProtocolCompliance:
                 await session.initialize()
                 
                 # Call find_type tool for person search
+                gramps_id = await require_gramps_id("person")
                 result = await session.call_tool("find_type", {
                     "arguments": {
                         "type": "person",
-                        "gql": "primary_name.first_name ~ \"John\"",
+                        "gramps_id": gramps_id,
                         "max_results": 20
                     }
                 })
@@ -190,7 +197,7 @@ class TestMCPProtocolCompliance:
                 print(f"MCP find_type response: {response_text}")
                 
                 # Check if the search found results or indicates no matches found
-                assert "Found" in response_text or "no people found" in response_text.lower() or "not found" in response_text.lower()
+                assert "Found" in response_text and gramps_id in response_text, response_text
     
     
     @pytest.mark.asyncio
@@ -236,7 +243,7 @@ class TestToolIntegrationRealAPI:
                 result = await session.call_tool("find_type", {
                     "arguments": {
                         "type": "person",
-                        "gql": "primary_name.surname_list.any.surname ~ \"Smith\"",
+                        "gramps_id": await require_gramps_id("person"),
                         "max_results": 20
                     }
                 })
@@ -290,7 +297,7 @@ class TestErrorHandling:
                 # Call find_person which now uses configured tree
                 result = await session.call_tool("find_person", {
                     "arguments": {
-                        "gql": "primary_name.first_name ~ \"test\"",
+                        "gramps_id": "I0001",
                         "pagesize": 1
                     }
                 })
