@@ -67,6 +67,7 @@ from .tools import (
     get_recent_changes_tool,
     get_tree_info_tool,
 )
+from .tools.export import export_gedcom_tool
 from .tools.search_basic import find_type_tool
 from .tools.search_details import get_type_tool
 
@@ -96,6 +97,17 @@ class AncestorsParams(BaseModel):
             "carefully as they can overflow context)"
         ),
     )
+
+
+class ExportGedcomParams(BaseModel):
+    filename: Optional[str] = Field(
+        None,
+        description=(
+            "Plain file name for the export, e.g. 'tree.ged' "
+            "(default: gramps-export-<today>.ged)"
+        ),
+    )
+    overwrite: bool = Field(False, description="Replace an existing file")
 
 
 # Setup logging
@@ -202,6 +214,14 @@ TOOL_REGISTRY: Dict[str, Dict[str, Any]] = {
         ),
         "schema": AncestorsParams,
         "handler": get_ancestors_tool,
+    },
+    "export_gedcom": {
+        "description": (
+            "Export the whole tree as a GEDCOM file into the server's export "
+            "folder (GRAMPS_EXPORT_DIR); returns the file path and record counts"
+        ),
+        "schema": ExportGedcomParams,
+        "handler": export_gedcom_tool,
     },
     "recent_changes": {
         "description": "Get recent changes/modifications to the family tree",
