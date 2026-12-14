@@ -21,7 +21,8 @@ Integration tests look records up by gramps_id. Fetching an ID from the
 server, instead of hard-coding one like I0001, lets them run on any tree.
 """
 
-from typing import Optional
+import json
+from typing import Dict, Optional
 
 import pytest
 
@@ -40,12 +41,13 @@ ENDPOINTS = {
 }
 
 
-async def first_gramps_id(obj_type: str) -> Optional[str]:
+async def first_gramps_id(obj_type: str, rules: Optional[Dict] = None) -> Optional[str]:
     """
     Return the Gramps ID of the first record of a type, or None if none.
 
     Args:
         obj_type (str): Record type, e.g. "person" or "family".
+        rules (Optional[Dict]): Gramps filter rules the record must match.
 
     Returns:
         Optional[str]: A Gramps ID such as "I0007", or None.
@@ -56,7 +58,11 @@ async def first_gramps_id(obj_type: str) -> Optional[str]:
         response = await client.auth_manager.client.get(
             f"{client.base_url}/{ENDPOINTS[obj_type]}/",
             headers=headers,
-            params={"pagesize": 1, "keys": "gramps_id"},
+            params={
+                "pagesize": 1,
+                "keys": "gramps_id",
+                **({"rules": json.dumps(rules)} if rules else {}),
+            },
         )
         response.raise_for_status()
         records = response.json()
@@ -65,17 +71,34 @@ async def first_gramps_id(obj_type: str) -> Optional[str]:
         await client.close()
 
 
-async def require_gramps_id(obj_type: str) -> str:
+# A family with a father, a mother, at least one child and a marriage event,
+# so every section of the family details can be checked.
+COMPLETE_FAMILY_RULES = {
+    "function": "and",
+    "rules": [
+        {"name": "HasEvent", "values": ["Marriage", "", "", "", ""]},
+        {"name": "RegExpFatherName", "values": ["."], "regex": True},
+        {"name": "RegExpMotherName", "values": ["."], "regex": True},
+        {"name": "RegExpChildName", "values": ["."], "regex": True},
+    ],
+}
+
+
+async def require_gramps_id(obj_type: str, rules: Optional[Dict] = None) -> str:
     """
     Like first_gramps_id, but skips the test when the tree has no such record.
 
     Args:
         obj_type (str): Record type, e.g. "person" or "family".
+        rules (Optional[Dict]): Gramps filter rules the record must match.
 
     Returns:
         str: A Gramps ID that exists in the tree.
     """
-    gramps_id = await first_gramps_id(obj_type)
+    gramps_id = await first_gramps_id(obj_type, rules)
     if gramps_id is None:
-        pytest.skip(f"No {obj_type} records in this tree")
+        wanted = (
+            f"{obj_type} records matching {rules}" if rules else f"{obj_type} records"
+        )
+        pytest.skip(f"No {wanted} in this tree")
     return gramps_id
