@@ -29,7 +29,7 @@ import re
 from datetime import date
 from pathlib import Path
 from typing import Dict, List, Optional
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from mcp.types import TextContent
 
@@ -120,6 +120,31 @@ def task_result_url(task: Dict) -> Optional[str]:
     return None
 
 
+def api_url(base: str, ref: str) -> str:
+    """
+    Resolve a URL from a Gramps Web response against the API base.
+
+    Args:
+        base (str): API base URL, e.g. "https://host/api/".
+        ref (str): Relative or absolute URL from the server's reply.
+
+    Returns:
+        str: The absolute URL.
+
+    Raises:
+        GrampsAPIError: If the URL leaves the API's origin or path.
+    """
+    url = urljoin(base, ref)
+    b, u = urlsplit(base), urlsplit(url)
+    # Reason: requests carry the login token, so never follow a reply's URL
+    # to another host, port, scheme or path outside the API.
+    if (u.scheme, u.netloc) != (b.scheme, b.netloc) or not u.path.startswith(
+        b.path.rstrip("/") + "/"
+    ):
+        raise GrampsAPIError(f"Refusing URL outside the Gramps API: {ref!r}")
+    return url
+
+
 async def _request(client: GrampsWebAPIClient, method: str, url: str):
     """Send an authenticated request and fail on HTTP errors."""
     headers = await client._get_headers()
@@ -143,13 +168,13 @@ async def _export_url(client: GrampsWebAPIClient) -> str:
 
     # Without a task queue Gramps Web answers with the file at once.
     if body.get("url"):
-        return urljoin(base, body["url"])
+        return api_url(base, body["url"])
 
     task = body.get("task") or {}
     task_url = task.get("href") or (task.get("id") and f"tasks/{task['id']}")
     if not task_url:
         raise GrampsAPIError(f"Unexpected export response: {body}")
-    task_url = urljoin(base, task_url)
+    task_url = api_url(base, task_url)
 
     waited = 0.0
     while waited < POLL_TIMEOUT_SECONDS:
@@ -159,7 +184,7 @@ async def _export_url(client: GrampsWebAPIClient) -> str:
             url = task_result_url(status)
             if not url:
                 raise GrampsAPIError(f"Export finished without a file: {status}")
-            return urljoin(base, url)
+            return api_url(base, url)
         if state in ("FAILURE", "REVOKED"):
             raise GrampsAPIError(f"Export task {state.lower()}: {status.get('info')}")
         await asyncio.sleep(POLL_INTERVAL_SECONDS)

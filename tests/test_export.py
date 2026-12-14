@@ -22,7 +22,9 @@ from pathlib import Path
 import pytest
 from dotenv import load_dotenv
 
+from src.gramps_mcp.client import GrampsAPIError
 from src.gramps_mcp.tools.export import (
+    api_url,
     count_gedcom_records,
     export_gedcom_tool,
     resolve_export_path,
@@ -91,6 +93,32 @@ class TestGedcomHelpers:
 
     def test_task_result_url_missing(self):
         assert task_result_url({"state": "SUCCESS"}) is None
+
+
+@pytest.mark.unit
+class TestApiUrl:
+    BASE = "https://gramps.example.org/api/"
+
+    @pytest.mark.parametrize(
+        "ref",
+        ["/api/tasks/abc", "exporters/ged/file", "https://gramps.example.org/api/x"],
+    )
+    def test_allows_same_origin(self, ref):
+        assert api_url(self.BASE, ref).startswith("https://gramps.example.org/api/")
+
+    @pytest.mark.parametrize(
+        "ref",
+        [
+            "https://evil.example/api/x",
+            "//evil.example/api/x",
+            "http://gramps.example.org/api/x",
+            "https://gramps.example.org:8443/api/x",
+            "/other/path",
+        ],
+    )
+    def test_rejects_other_origins(self, ref):
+        with pytest.raises(GrampsAPIError):
+            api_url(self.BASE, ref)
 
 
 @pytest.mark.unit
