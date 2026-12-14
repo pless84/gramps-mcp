@@ -47,6 +47,7 @@ from ..models.parameters.note_params import NotesParams
 from ..models.parameters.place_params import PlaceSearchParams
 from ..models.parameters.repository_params import RepositoriesParams
 from ..models.parameters.search_params import SearchParams
+from ..models.parameters.simple_params import SimpleFindParams
 from ..models.parameters.source_params import SourceSearchParams
 
 logger = logging.getLogger(__name__)
@@ -366,28 +367,55 @@ async def find_note_tool(client, arguments: Dict) -> List[TextContent]:
     )
 
 
+GQL_UNSUPPORTED_HINT = (
+    "This Gramps Web server does not support GQL. Search with gramps_id, or with "
+    'rules as JSON, e.g. {"rules": [{"name": "HasIdOf", "values": ["I0001"]}]}.'
+)
+
+
+def build_find_params(params: SimpleFindParams) -> Dict:
+    """
+    Turn find_type parameters into API query parameters.
+
+    Args:
+        params (SimpleFindParams): Validated find_type parameters.
+
+    Returns:
+        Dict: Only the filters that were given, plus the page size.
+    """
+    query = {
+        key: value
+        for key, value in (
+            ("gramps_id", params.gramps_id),
+            ("rules", params.rules),
+            ("gql", params.gql),
+        )
+        if value
+    }
+    query["pagesize"] = params.max_results
+    return query
+
+
 async def find_type_tool(arguments: Dict) -> List[TextContent]:
     """Universal type-based search tool."""
-    entity_type = arguments.get("type")
-    gql = arguments.get("gql")
-    max_results = arguments.get("max_results", 20)
+    try:
+        params = SimpleFindParams(**arguments)
+    except ValueError as e:
+        return [TextContent(type="text", text=f"Error: {e}")]
 
-    # Get the string value from the enum if needed
-    entity_type_str = (
-        entity_type.value if hasattr(entity_type, "value") else entity_type
-    )
-
-    # Convert to parameters expected by existing tools
-    params = {"gql": gql, "pagesize": max_results}
-
-    # Call the existing tool function directly
-    tool_name = f"find_{entity_type_str}_tool"
-    if tool_name in globals():
-        return await globals()[tool_name](params)
-    else:
+    entity_type = params.type.value
+    tool_name = f"find_{entity_type}_tool"
+    if tool_name not in globals():
         return [
             TextContent(type="text", text=f"Entity type '{entity_type}' not supported")
         ]
+
+    result = await globals()[tool_name](build_find_params(params))
+    # Reason: Gramps Web API 3.x dropped GQL; say what to use instead.
+    if params.gql and "gql: Unknown field" in result[0].text:
+        text = f"{result[0].text}\n{GQL_UNSUPPORTED_HINT}"
+        result = [TextContent(type="text", text=text)]
+    return result
 
 
 @with_client

@@ -97,6 +97,8 @@ async def get_family_tool(client, arguments: Dict) -> List[TextContent]:
 async def get_type_tool(arguments: Dict) -> List[TextContent]:
     """Universal get tool for person and family details."""
     entity_type = arguments.get("type")
+    # Reason: may arrive as an enum; compare and print its plain value.
+    entity_type = getattr(entity_type, "value", entity_type)
     handle = arguments.get("handle")
     gramps_id = arguments.get("gramps_id")
 
@@ -105,7 +107,7 @@ async def get_type_tool(arguments: Dict) -> List[TextContent]:
         from .search_basic import find_type_tool
 
         search_result = await find_type_tool(
-            {"type": entity_type, "gql": f'gramps_id="{gramps_id}"', "max_results": 1}
+            {"type": entity_type, "gramps_id": gramps_id, "max_results": 1}
         )
 
         # Extract handle from search result
@@ -121,4 +123,7 @@ async def get_type_tool(arguments: Dict) -> List[TextContent]:
     elif entity_type == "family" and handle:
         return await get_family_tool({"family_handle": handle})
 
-    return [TextContent(type="text", text="get_type_tool not yet implemented")]
+    if gramps_id and not handle:
+        text = f"No {entity_type} found with ID {gramps_id}"
+        return [TextContent(type="text", text=text)]
+    return [TextContent(type="text", text="Give a handle or gramps_id")]

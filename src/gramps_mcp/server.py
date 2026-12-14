@@ -120,8 +120,8 @@ TOOL_REGISTRY: Dict[str, Dict[str, Any]] = {
     # Search & Retrieval Tools
     "find_type": {
         "description": (
-            "Search any entity type using GQL - read gql://documentation "
-            "resource first to understand syntax"
+            "Search any entity type by exact gramps_id, or by Gramps filter "
+            "rules (JSON). gql only works on older Gramps Web servers"
         ),
         "schema": SimpleFindParams,
         "handler": find_type_tool,
